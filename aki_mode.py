@@ -5,7 +5,7 @@
 #   python aki_mode.py 原图 --full [n0|n-1] 输出前缀 [眼框1 眼框2 ...] [--eye-debug 调试图路径]
 #   环境变量：
 #     AKI_TARGET_OUT  : 成品边长（默认 1932 = Claude 高分辨率视觉档正方形上限 69×28px；4x 结果更大时 FP32 INTER_AREA 精缩到此边长）
-#     AKI_SMALL       : keep | fit（默认 keep：4x 结果不足 AKI_TARGET_OUT 时保持 4x 原样；fit：FP32 Lanczos 拉到 AKI_TARGET_OUT）
+#     AKI_SMALL       : fit | keep（默认 fit：4x 结果不足 AKI_TARGET_OUT 时 FP32 Lanczos 拉到 AKI_TARGET_OUT；keep：保持 4x 原样）
 #     AKI_MAX_CROP    : 非超采样（CPU）时裁框边长上限（默认 1000，超过先等比预缩）
 #     AKI_SUPERSAMPLE : auto | 1 | 0（默认 auto：CUDA 环境下当裁框 > AKI_MAX_CROP 时自动启用超采样）
 #     AKI_SS_MAX_CROP : 超采样模式单边最大直跑输入上限（默认 2200）
@@ -208,7 +208,7 @@ def main():
     TARGET_OUT = int(os.environ.get("AKI_TARGET_OUT", "1932"))
     if TARGET_OUT <= 0:
         raise ValueError(f"AKI_TARGET_OUT 必须为正整数，当前: {TARGET_OUT}")
-    SMALL_MODE = os.environ.get("AKI_SMALL", "keep").strip().lower()
+    SMALL_MODE = os.environ.get("AKI_SMALL", "fit").strip().lower()
     if SMALL_MODE not in ("keep", "fit"):
         raise ValueError(f"不支持的 AKI_SMALL: {SMALL_MODE}（仅支持 keep | fit）")
     ss_env = os.environ.get("AKI_SUPERSAMPLE", "auto").strip().lower()

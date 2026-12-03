@@ -28,6 +28,6 @@ python aki_mode.py 原图 x y w h n0 输出前缀 眼框1 眼框2 --eye-debug ey
   - 裁框边长 `≤ 1000`：零缩图直跑 4x（CUDA 下默认整图 `tile=1088` 零分块接缝）。
   - 裁框边长 `1001 ~ 2200`：零前置缩图直跑 4x，并在 FP32 空间用 `INTER_AREA` 精缩回目标边长后再做唯一一次 8-bit 量化。
   - 裁框边长 `> 2200`：先等比预缩至 `2200`（`AKI_SS_MAX_CROP`）再走超采样流程；眼框坐标自动按真实分轴比例与预缩原点精确换算。CPU 环境下默认关闭超采样并回退为前置缩至 `AKI_MAX_CROP`（默认 `1000`）。
-- **成品边长 1932×1932（`AKI_TARGET_OUT`，2026-12）**：1932 = 69×28px，是 Claude 高分辨率视觉档正方形不被缩图的上限。4x 结果大于 1932 时（CPU/CUDA 都一样）在 FP32 里 `INTER_AREA` 精缩到 1932；小于 1932 时由 `AKI_SMALL` 决定：`keep`（默认，保持 4x 原样）或 `fit`（FP32 Lanczos 拉到 1932）。
+- **成品边长 1932×1932（`AKI_TARGET_OUT`，2026-12）**：1932 = 69×28px，是 Claude 高分辨率视觉档正方形不被缩图的上限。4x 结果大于 1932 时（CPU/CUDA 都一样）在 FP32 里 `INTER_AREA` 精缩到 1932；小于 1932 时由 `AKI_SMALL` 决定：`fit`（默认，FP32 Lanczos 拉到 1932）或 `keep`（保持 4x 原样）。
 - **三件套原子输出**：`前缀.png`、`前缀.jpg`（质量 100、4:4:4）、`前缀_499kb.jpg`（≤499,000 字节 4:4:4，快速下限探测 + 二分搜索最高质量，三件套全部内存编码成功后再统一落盘，统一内嵌标准 sRGB ICC），并输出含分阶段耗时的 JSON 验收报告。
-- 常用环境变量：`AKI_TARGET_OUT`（默认 `1932`）、`AKI_SMALL`（`keep|fit`，默认 `keep`）、`AKI_MAX_CROP`（默认 `1000`）、`AKI_SUPERSAMPLE`（`auto|1|0`）、`AKI_SS_MAX_CROP`（默认 `2200`）、`AKI_Q499`（默认 `90`）、`AKI_Q499_STRICT`（`0|1`，默认 `0`）、`AKI_DEVICE`（`auto|cuda|cpu`，显式 `cuda` 不可用时报错不静默降级）、`AKI_TILE`（正整数，分块自动对齐偶数步幅）、`AKI_BG`（默认 `white`）、`AKI_EYE_DEBUG`。
+- 常用环境变量：`AKI_TARGET_OUT`（默认 `1932`）、`AKI_SMALL`（`fit|keep`，默认 `fit`）、`AKI_MAX_CROP`（默认 `1000`）、`AKI_SUPERSAMPLE`（`auto|1|0`）、`AKI_SS_MAX_CROP`（默认 `2200`）、`AKI_Q499`（默认 `90`）、`AKI_Q499_STRICT`（`0|1`，默认 `0`）、`AKI_DEVICE`（`auto|cuda|cpu`，显式 `cuda` 不可用时报错不静默降级）、`AKI_TILE`（正整数，分块自动对齐偶数步幅）、`AKI_BG`（默认 `white`）、`AKI_EYE_DEBUG`。
