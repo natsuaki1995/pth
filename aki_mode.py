@@ -4,9 +4,7 @@
 #   python aki_mode.py 原图 x y w h [n0|n-1] 输出前缀 [眼框1 眼框2 ...] [--eye-debug 调试图路径]
 #   python aki_mode.py 原图 --full [n0|n-1] 输出前缀 [眼框1 眼框2 ...] [--eye-debug 调试图路径]
 #   环境变量：
-#     AKI_TARGET_OUT  : 成品边长（默认 1932 = Claude 高分辨率视觉档正方形上限 69×28px；4x 结果更大时 FP32 INTER_AREA 精缩到此边长）
-#     AKI_SMALL       : fit | keep（默认 fit：4x 结果不足 AKI_TARGET_OUT 时 FP32 Lanczos 拉到 AKI_TARGET_OUT；keep：保持 4x 原样）
-#     AKI_MAX_CROP    : 非超采样（CPU）时裁框边长上限（默认 1000，超过先等比预缩）
+#     AKI_MAX_CROP    : 目标参考裁框边长上限（默认 1000，对应最终母版目标边长 = AKI_MAX_CROP * 4，即 4000）
 #     AKI_SUPERSAMPLE : auto | 1 | 0（默认 auto：CUDA 环境下当裁框 > AKI_MAX_CROP 时自动启用超采样）
 #     AKI_SS_MAX_CROP : 超采样模式单边最大直跑输入上限（默认 2200）
 #     AKI_Q499        : 499KB 版最低 JPEG 质量（默认 90）
@@ -205,12 +203,7 @@ def main():
     LIMIT = int(os.environ.get("AKI_MAX_CROP", "1000"))
     if LIMIT <= 0:
         raise ValueError(f"AKI_MAX_CROP 必须为正整数，当前: {LIMIT}")
-    TARGET_OUT = int(os.environ.get("AKI_TARGET_OUT", "1932"))
-    if TARGET_OUT <= 0:
-        raise ValueError(f"AKI_TARGET_OUT 必须为正整数，当前: {TARGET_OUT}")
-    SMALL_MODE = os.environ.get("AKI_SMALL", "fit").strip().lower()
-    if SMALL_MODE not in ("keep", "fit"):
-        raise ValueError(f"不支持的 AKI_SMALL: {SMALL_MODE}（仅支持 keep | fit）")
+    TARGET_OUT = LIMIT * 4
     ss_env = os.environ.get("AKI_SUPERSAMPLE", "auto").strip().lower()
     ss_enabled = (ss_env in ("1", "true", "yes", "on")) or (ss_env == "auto" and use_cuda)
     SS_MAX = int(os.environ.get("AKI_SS_MAX_CROP", "2200"))
@@ -501,22 +494,15 @@ def main():
     raw_4x_size = [int(R_f32.shape[1]), int(R_f32.shape[0])]
 
     supersampled = False
-    resize_mode = "none"
-    long_4x = max(raw_4x_size)
-    if long_4x > TARGET_OUT or (SMALL_MODE == "fit" and long_4x < TARGET_OUT):
-        ds = TARGET_OUT / long_4x
+    if ss_enabled and max(raw_4x_size) > TARGET_OUT:
+        ds = TARGET_OUT / max(raw_4x_size)
         tw = max(1, round(raw_4x_size[0] * ds))
         th = max(1, round(raw_4x_size[1] * ds))
         if raw_4x_size[0] == raw_4x_size[1]:
             tw = th = TARGET_OUT
-        if long_4x > TARGET_OUT:
-            R_final = cv2.resize(R_f32, (tw, th), interpolation=cv2.INTER_AREA)
-            supersampled = True
-            resize_mode = "down_area"
-        else:
-            R_final = np.clip(cv2.resize(R_f32, (tw, th), interpolation=cv2.INTER_LANCZOS4), 0.0, 1.0)
-            resize_mode = "up_lanczos"
+        R_final = cv2.resize(R_f32, (tw, th), interpolation=cv2.INTER_AREA)
         del R_f32
+        supersampled = True
     else:
         R_final = R_f32
 
@@ -643,9 +629,6 @@ def main():
         "device": torch.cuda.get_device_name(0) if use_cuda else "cpu",
         "fp32_strict": True,
         "supersampled": supersampled,
-        "target_out": TARGET_OUT,
-        "small_mode": SMALL_MODE,
-        "resize_mode": resize_mode,
         "raw_4x_size": raw_4x_size,
         "tile": used_tile,
         "tile_downgraded": tile_downgraded,
