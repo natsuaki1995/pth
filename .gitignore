@@ -3,3 +3,14 @@ __pycache__/
 *.pyc
 *.pyo
 .DS_Store
+
+# Local exports and reports can contain private paths and images.
+/.ruff_cache/
+.aki-*/
+aki.png
+aki.jpg
+aki_499kb.jpg
+aki_1mb.jpg
+aki_2mb.jpg
+aki_5mb.jpg
+report.json

@@ -1,0 +1,4 @@
+# For CUDA inference and legacy mode, install a compatible PyTorch build separately.
+numpy
+opencv-python-headless
+Pillow>=9.1
